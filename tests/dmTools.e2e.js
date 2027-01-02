@@ -620,8 +620,7 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   const dmStyleSrc = fs.readFileSync(path.join(__dirname, '..', 'dm-style.js'), 'utf8')
   const domCol = new JSDOM(`<!doctype html><body><script>${dmax}</script><script>${dmStyleSrc}</script></body>`, { runScripts: 'dangerously', url: 'http://localhost/' })
   const S = domCol.window.dmStyle
-  const tokCss = dmTools.match(/const TOKENS_CSS = `([^`]+)`/)[1]
-  const tok = (k) => { const m = tokCss.match(new RegExp(`--${k}:(oklch\\([^)]+\\))`)); return m ? m[1].replace(/\/[^)]+\)$/, ')') : '' }
+  const tok = (k) => { const m = cssOp.match(new RegExp(`--${k}:(oklch\\([^)]+\\))`)); return m ? m[1].replace(/\/[^)]+\)$/, ')') : '' }
   const colDiag = S.diagnose({ mode: 'dark', toneBg: tok('bg'), toneInk: tok('ink'), toneAccent: tok('ac'), toneGood: tok('good'), toneBad: tok('bad'), toneWarn: tok('warn') })
   assert.strictEqual(colDiag.ok, true, `dm-tools palette must pass dmStyle.diagnose(): ${JSON.stringify(colDiag.issues)}`)
   assert.strictEqual(colDiag.glare, false, 'dm-tools dark HUD stays below APCA 94 Lc anti-halation ceiling')
