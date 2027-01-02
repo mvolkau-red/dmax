@@ -632,6 +632,33 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
 
   domTt.window.dmTools.destroy()
 
+  // Human-readable error descriptions for HTTP >=400, network failure, and orphaned morph targets (2D row, 3D tray, tooltip, snapshot)
+  bBody.dispatchEvent(new wb.Event('pointerleave')); await wait(260)
+  wb.dmTools.clear(); wb.dmTools.open(); await wait(20)
+  wb.fetch = async (u) => {
+    if (String(u) === '/api/missing') return { ok: false, status: 404, statusText: 'Not Found', headers: { get: (k) => /content-type/i.test(k) ? 'text/plain' : null }, text: async () => 'Row #9 gone' }
+    throw new TypeError('Failed to fetch')
+  }
+  await wb.fetch('/api/missing').then((r) => r.text())
+  await wb.fetch('/api/offline').catch(() => {})
+  wb.applyDmaxPatchElements({ html: '<div id="ghost-node">oops</div>' })
+  await wait(340)
+  const errSnap = wb.dmTools.snapshot({ limit: 10 }).recentEvents.filter((e) => e.error)
+  assert(errSnap.some((e) => /HTTP 404 Not Found — Row #9 gone/.test(e.error)), `snapshot includes HTTP 404 reason + body: ${JSON.stringify(errSnap)}`)
+  assert(errSnap.some((e) => /Network failure \(offline, CORS, or unreachable\) — Failed to fetch/.test(e.error)), `snapshot includes network failure explanation: ${JSON.stringify(errSnap)}`)
+  assert(errSnap.some((e) => /Morph target #ghost-node not found in DOM \(0 matches\)/.test(e.error)), `snapshot includes orphaned morph target explanation: ${JSON.stringify(errSnap)}`)
+  const errRowsTxt = srb.getElementById('dmt-body').textContent
+  assert(errRowsTxt.includes('HTTP 404 Not Found — Row #9 gone') && errRowsTxt.includes('Morph target #ghost-node not found in DOM (0 matches)'), `2D drawer rows show plain-language error descriptions without needing hover (got: ${errRowsTxt})`)
+  assert(srb.getElementById('dmt-fab').title.includes('Last error (/morph/direct): Morph target #ghost-node not found in DOM (0 matches)'), `dock tooltip summarizes latest error (got: ${srb.getElementById('dmt-fab').title})`)
+  wb.dmTools.set3d(true); await wait(40)
+  const errSlot = [...srb.querySelectorAll('.dmt-tl-slot')].find((el) => el.title.includes('HTTP 404 Not Found'))
+  assert(errSlot, '3D timeline card tooltip includes plain-language HTTP error description')
+  errSlot.click(); await wait(30)
+  const errTrayMsg = srb.querySelector('#dmt-tray .dmt-err-msg')
+  assert(errTrayMsg && errTrayMsg.textContent.includes('HTTP 404 Not Found — Row #9 gone'), '3D inspector tray renders dedicated error banner')
+  assert(!srb.querySelector('#dmt-tray .dmt-err-badge'), '3D inspector tray drops redundant duplicate HTTP status badge')
+  wb.dmTools.set3d(false); await wait(20)
+
   wb.dmTools.destroy()
 
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
