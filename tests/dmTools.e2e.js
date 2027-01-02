@@ -616,6 +616,21 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert(cssOp.includes('--bg-s:var(--bg)') && cssOp.includes('.dmt-popover{') && !cssOp.includes('257/.96)') && !cssOp.includes('257/.95)'), 'all HUD overlay surfaces bind to --hud-op without hardcoded .95/.96 alpha caps')
   assert(!cssOp.includes('.dmt-hz-pin{flex:none;display:flex;align-items:center;gap:2px;padding-left:5px;margin-left:2px;border-left:'), 'no floating disconnected border-left divider before 3D button in navbar')
 
+  // Self-dogfood dm-style color science: dm-tools static OKLCH palette must pass APCA anti-halation & Machado CVD separation
+  const dmStyleSrc = fs.readFileSync(path.join(__dirname, '..', 'dm-style.js'), 'utf8')
+  const domCol = new JSDOM(`<!doctype html><body><script>${dmax}</script><script>${dmStyleSrc}</script></body>`, { runScripts: 'dangerously', url: 'http://localhost/' })
+  const S = domCol.window.dmStyle
+  const tokCss = dmTools.match(/const TOKENS_CSS = `([^`]+)`/)[1]
+  const tok = (k) => { const m = tokCss.match(new RegExp(`--${k}:(oklch\\([^)]+\\))`)); return m ? m[1].replace(/\/[^)]+\)$/, ')') : '' }
+  const colDiag = S.diagnose({ mode: 'dark', toneBg: tok('bg'), toneInk: tok('ink'), toneAccent: tok('ac'), toneGood: tok('good'), toneBad: tok('bad'), toneWarn: tok('warn') })
+  assert.strictEqual(colDiag.ok, true, `dm-tools palette must pass dmStyle.diagnose(): ${JSON.stringify(colDiag.issues)}`)
+  assert.strictEqual(colDiag.glare, false, 'dm-tools dark HUD stays below APCA 94 Lc anti-halation ceiling')
+  assert(colDiag.cvdDeutan >= 0.1 && colDiag.cvdProtan >= 0.1 && colDiag.cvdTritan >= 0.1, `dm-tools good/bad clear Machado CVD ΔE >= 0.10 (got d=${colDiag.cvdDeutan}, p=${colDiag.cvdProtan}, t=${colDiag.cvdTritan})`)
+  for (const [label, fg, bg] of [['ink/s2', tok('ink'), tok('s2')], ['dim/s2', tok('dim'), tok('s2')], ['good/good-s', tok('good'), tok('good-s')], ['bad-i/bad-s', tok('bad-i'), tok('bad-s')], ['on-s/good', tok('on-s'), tok('good')], ['on-s/bad', tok('on-s'), tok('bad')]]) {
+    const ci = S.contrastInfo(fg, bg)
+    assert(ci.ratio >= 4.5, `dm-tools ${label} must clear WCAG AA 4.5:1 (got ${ci.ratio})`)
+  }
+
   domTt.window.dmTools.destroy()
 
   wb.dmTools.destroy()
